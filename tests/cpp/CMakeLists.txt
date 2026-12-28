@@ -94,6 +94,7 @@ add_executable(
     test_snowcover_math.cpp
     test_snowdeformation_math.cpp
     test_rain_texture_footprint.cpp
+    test_heathaze_column.cpp
     test_rain_math.cpp
     test_llf_sanitize.cpp
     test_llf_sun_shadows.cpp

@@ -23,6 +23,7 @@
 #include "Features/GrassOptimizations.h"
 #include "Features/HDRDisplay.h"
 #include "Features/HairSpecular.h"
+#include "Features/HeatHaze.h"
 #include "Features/IBL.h"
 #include "Features/InteriorSun.h"
 #include "Features/LODBlending.h"
@@ -105,6 +106,7 @@ namespace globals
 		LinearLighting linearLighting{};
 		LODBlending lodBlending{};
 		HairSpecular hairSpecular{};
+		HeatHaze heatHaze{};
 		InteriorSun interiorSun{};
 		FurShells furShells{};
 		DetailMaps detailMaps{};

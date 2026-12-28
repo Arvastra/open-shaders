@@ -24,6 +24,7 @@
 #include "Features/GrassOptimizations.h"
 #include "Features/HDRDisplay.h"
 #include "Features/HairSpecular.h"
+#include "Features/HeatHaze.h"
 #include "Features/IBL.h"
 #include "Features/InteriorSun.h"
 #include "Features/LODBlending.h"
@@ -306,6 +307,7 @@ namespace
 			&globals::features::viewAtmosphere,
 			&globals::features::lodBlending,
 			&globals::features::hairSpecular,
+			&globals::features::heatHaze,
 			&globals::features::interiorSun,
 			&globals::features::detailMaps,
 			&globals::features::furShells,
