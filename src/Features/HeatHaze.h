@@ -63,8 +63,23 @@ struct HeatHaze : Feature
 	virtual void OnSceneTransitionReset(bool a_opening) override;
 	/** @brief Releases the output texture and tracked fires. */
 	virtual void OnRuntimeDisabled() override;
+	/** @brief Reports what the last frame did, and why nothing was drawn. */
+	virtual json GetDiagnostics() override;
 
 private:
+	/** @brief Outcome of the last frame that had the haze enabled. */
+	enum class Status : uint32_t
+	{
+		kIdle,
+		kNoFires,
+		kNoColumns,
+		kNotFullSize,
+		kMissingInput,
+		kUnsupportedTarget,
+		kOffScreen,
+		kDrawn
+	};
+
 	/** @brief One column, matching Column in HeatHazeCS.hlsl. */
 	struct Column
 	{
@@ -119,12 +134,15 @@ private:
 	void UpdateFires(float a_deltaTime);
 	void PlaceColumns();
 	bool EnsureOutput(ID3D11Texture2D* a_source);
+	void SetStatus(Status a_status);
 
 	winrt::com_ptr<ID3D11ComputeShader> hazeCS;
 	std::unique_ptr<ConstantBuffer> constantBuffer;
 	std::unique_ptr<Texture2D> hazeOutput;
 	bool resourcesFailed = false;
-	bool missingInputLogged = false;
+	Status status = Status::kIdle;
+	uint32_t loggedStatuses = 0;
+	float strongestShift = 0.0f;  ///< Largest image shift of the placed columns, in pixels
 
 	std::vector<TrackedFire> fires;
 	std::vector<RE::NiBound> fireSamples;

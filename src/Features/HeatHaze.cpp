@@ -98,7 +98,7 @@ void HeatHaze::SetupResources()
 void HeatHaze::ClearShaderCache()
 {
 	resourcesFailed = false;
-	missingInputLogged = false;
+	loggedStatuses = 0;
 	hazeOutput.reset();
 	CompileShader();
 }
@@ -113,6 +113,7 @@ void HeatHaze::CompileShader()
 
 void HeatHaze::OnSceneTransitionReset(bool)
 {
+	loggedStatuses = 0;
 	ClearFires();
 	fireBaseCache.clear();
 }
@@ -122,11 +123,36 @@ void HeatHaze::OnRuntimeDisabled()
 	ClearFires();
 	fireBaseCache.clear();
 	hazeOutput.reset();
+	loggedStatuses = 0;
+	logger::info("[Heat Haze] Switched off");
+}
+
+json HeatHaze::GetDiagnostics()
+{
+	return {
+		{ "Status", magic_enum::enum_name(status) },
+		{ "ResourcesFailed", resourcesFailed },
+		{ "TrackedFires", fires.size() },
+		{ "Columns", constants.columnCount },
+		{ "StrongestShiftPixels", strongestShift }
+	};
+}
+
+void HeatHaze::SetStatus(Status a_status)
+{
+	status = a_status;
+	const uint32_t bit = 1u << static_cast<uint32_t>(a_status);
+	const bool fading = std::ranges::any_of(fires, [](const TrackedFire& a_fire) { return a_fire.strength < 1.0f; });
+	if ((loggedStatuses & bit) || fading)
+		return;
+	loggedStatuses |= bit;
+	logger::info("[Heat Haze] {}: {} fires tracked, {} columns, peak shift before noise and depth {:.2f} px", magic_enum::enum_name(a_status), fires.size(), constants.columnCount, strongestShift);
 }
 
 void HeatHaze::ClearFires()
 {
 	fires.clear();
+	status = Status::kIdle;
 	scanTimer = kScanInterval;
 	preparedFrame = UINT32_MAX;
 }
@@ -218,6 +244,7 @@ void HeatHaze::PlaceColumns()
 {
 	hazeRect = {};
 	constants.columnCount = 0;
+	strongestShift = 0.0f;
 
 	// Later passes overwrite the cached camera with the first-person one, so the columns are placed now.
 	const auto& camera = globals::game::frameBufferCached;
@@ -272,10 +299,13 @@ void HeatHaze::PlaceColumns()
 		if (candidate.column.weight <= 0.0f)
 			continue;
 		constants.columns[constants.columnCount++] = candidate.column;
+		strongestShift = std::max(strongestShift, candidate.column.weight * kOffsetUnits * settings.Strength * constants.pixelsPerUnit / candidate.column.viewDepth);
 		hazeRect.Include(candidate.rect);
 	}
 	if (constants.columnCount)
 		preparedFrame = globals::state->frameCount;
+	else
+		SetStatus(fires.empty() ? Status::kNoFires : Status::kNoColumns);
 }
 
 void HeatHaze::Prepass()
@@ -326,8 +356,10 @@ void HeatHaze::OnBeforePostProcessing(RE::RENDER_TARGET a_renderTarget)
 	const float2 fullSize = state->screenSize;
 	const float2 renderSize = Util::ConvertToDynamic(fullSize);
 	const auto index = static_cast<int>(a_renderTarget);
-	if (renderSize.x != fullSize.x || renderSize.y != fullSize.y || index < 0 || index >= Util::GetRenderTargetCount())
+	if (renderSize.x != fullSize.x || renderSize.y != fullSize.y || index < 0 || index >= Util::GetRenderTargetCount()) {
+		SetStatus(Status::kNotFullSize);
 		return;
+	}
 
 	auto* renderer = globals::game::renderer;
 	auto& target = renderer->GetRuntimeData().renderTargets[index];
@@ -337,16 +369,17 @@ void HeatHaze::OnBeforePostProcessing(RE::RENDER_TARGET a_renderTarget)
 	auto* sampler = globals::deferred ? globals::deferred->linearSampler : nullptr;
 	D3D11_TEXTURE2D_DESC depthDesc{};
 	if (!targetTexture || !targetSRV || !sampler || !Util::GetTexture2DDesc(depthSRV, depthDesc)) {
-		if (!std::exchange(missingInputLogged, true))
-			logger::warn("[Heat Haze] Skipped: scene color, depth or sampler unavailable for render target {}", index);
+		SetStatus(Status::kMissingInput);
 		return;
 	}
 
 	CS_GPU_PASS("HeatHaze::Distort");
 	auto* context = globals::d3d::context;
 	try {
-		if (!EnsureOutput(targetTexture))
+		if (!EnsureOutput(targetTexture)) {
+			SetStatus(Status::kUnsupportedTarget);
 			return;
+		}
 
 		const uint32_t width = hazeOutput->desc.Width;
 		const uint32_t height = hazeOutput->desc.Height;
@@ -359,8 +392,10 @@ void HeatHaze::OnBeforePostProcessing(RE::RENDER_TARGET a_renderTarget)
 		constants.rectMin[1] = scaleEdge(hazeRect.top, scale.y, height);
 		constants.rectMax[0] = scaleEdge(hazeRect.right, scale.x, width);
 		constants.rectMax[1] = scaleEdge(hazeRect.bottom, scale.y, height);
-		if (constants.rectMin[0] >= constants.rectMax[0] || constants.rectMin[1] >= constants.rectMax[1])
+		if (constants.rectMin[0] >= constants.rectMax[0] || constants.rectMin[1] >= constants.rectMax[1]) {
+			SetStatus(Status::kOffScreen);
 			return;
+		}
 		constants.depthSize = float2{ static_cast<float>(depthDesc.Width), static_cast<float>(depthDesc.Height) };
 		constants.pixelsPerUnit *= scale.y;
 		constants.worldOffset = kOffsetUnits * settings.Strength;
@@ -398,4 +433,5 @@ void HeatHaze::OnBeforePostProcessing(RE::RENDER_TARGET a_renderTarget)
 
 	const D3D11_BOX region{ constants.rectMin[0], constants.rectMin[1], 0, constants.rectMax[0], constants.rectMax[1], 1 };
 	context->CopySubresourceRegion(targetTexture, 0, region.left, region.top, 0, hazeOutput->resource.get(), 0, &region);
+	SetStatus(Status::kDrawn);
 }
