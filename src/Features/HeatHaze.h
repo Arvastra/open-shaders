@@ -10,7 +10,7 @@
 struct HeatHaze : Feature
 {
 	static constexpr uint32_t kMaxColumns = 16;
-	static constexpr float kMaxStrength = 3.0f;
+	static constexpr float kMaxStrength = 5.0f;
 	static constexpr float kMaxSpeed = 3.0f;
 	static constexpr float kMinHeight = 0.5f;
 	static constexpr float kMaxHeight = 6.0f;
@@ -22,8 +22,8 @@ struct HeatHaze : Feature
 	/** @brief Persisted Heat Haze settings. */
 	struct Settings
 	{
-		bool Enabled = false;
-		float Strength = 1.0f;
+		bool Enabled = true;
+		float Strength = 3.0f;
 		float Speed = 1.0f;
 		float Height = 2.5f;
 		float Distance = 3072.0f;
