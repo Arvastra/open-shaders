@@ -214,7 +214,7 @@ namespace SIE
 			if (!base.error.empty())
 				logger::error("Shader Cache Folder '{}' is unusable ({}); using Data instead", configured, base.error);
 			else if (!configured.empty())
-				logger::info("Shader cache folder: {}", Util::WStringToString(base.path.wstring()));
+				logger::info("Shader cache folder: {}", configured);
 			return base.path;
 		}();
 		return path;
@@ -4401,6 +4401,8 @@ namespace SIE
 
 	void ShaderCache::ValidateDiskCache()
 	{
+		// Before the early return, so a compile worker is never the first to read the setting.
+		DiskCacheBasePath();
 		if (!IsDiskCache())
 			return;
 

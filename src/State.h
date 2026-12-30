@@ -458,6 +458,7 @@ public:
 	std::atomic_bool enablePartialPrecision{ false };
 	std::atomic_bool enableContentStore{ true };
 	/// Folder that holds the disk cache instead of Data (absolute, UTF-8); empty keeps Data. Read once per session.
+	/// Must be a dedicated folder: a ShaderCache subfolder found in it is treated as ours and may be wiped.
 	std::string shaderCacheFolder;
 	/// Size limit of the persistent shader store in MB; least recently used shaders beyond it are evicted.
 	std::atomic<uint32_t> contentStoreMaxMB{ 1024 };
