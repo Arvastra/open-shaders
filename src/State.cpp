@@ -1694,6 +1694,7 @@ void State::SaveCoreToJson(json& settings)
 	advanced["Partial Precision"] = enablePartialPrecision.load(std::memory_order_relaxed);
 	advanced["Content Store"] = enableContentStore.load(std::memory_order_relaxed);
 	advanced["Content Store Max MB"] = contentStoreMaxMB.load(std::memory_order_relaxed);
+	advanced["Shader Cache Folder"] = shaderCacheFolder;
 	advanced["Refraction Scale"] = refractionScale;
 	settings["Advanced"] = advanced;
 
@@ -1819,6 +1820,8 @@ void State::LoadFromJson(nlohmann::json& settings)
 			enableContentStore.store(advanced["Content Store"].get<bool>(), std::memory_order_relaxed);
 		if (advanced.contains("Content Store Max MB") && advanced["Content Store Max MB"].is_number_unsigned())
 			contentStoreMaxMB.store(static_cast<uint32_t>(std::clamp<uint64_t>(advanced["Content Store Max MB"].get<uint64_t>(), kContentStoreMinMB, kContentStoreMaxMB)), std::memory_order_relaxed);
+		if (advanced.contains("Shader Cache Folder") && advanced["Shader Cache Folder"].is_string())
+			shaderCacheFolder = advanced["Shader Cache Folder"].get<std::string>();
 		if (advanced.contains("Refraction Scale") && advanced["Refraction Scale"].is_number())
 			refractionScale = std::clamp(advanced["Refraction Scale"].get<float>(), 0.0f, 2.0f);
 	}

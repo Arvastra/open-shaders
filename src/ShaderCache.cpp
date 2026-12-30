@@ -32,6 +32,7 @@
 #include "Utils/FeatureFlipImpact.h"
 #include "Utils/GenerationClaim.h"
 #include "Utils/Logging.h"
+#include "Utils/ShaderCacheLocation.h"
 #include "Utils/ShaderCacheManifest.h"
 #include "Utils/ShaderCompileFlags.h"
 #include "Utils/ShaderContentStore.h"
@@ -204,12 +205,34 @@ namespace SIE
 		return result;
 	}
 
+	/// Folder holding the disk cache and its rollback slots, fixed for the session at first use.
+	static const std::filesystem::path& DiskCacheBasePath()
+	{
+		static const std::filesystem::path path = [] {
+			const auto& configured = globals::state->shaderCacheFolder;
+			const auto base = Util::ShaderCacheLocation::ResolveBase(Util::PathHelpers::FromUtf8(configured));
+			if (!base.error.empty())
+				logger::error("Shader Cache Folder '{}' is unusable ({}); using Data instead", configured, base.error);
+			else if (!configured.empty())
+				logger::info("Shader cache folder: {}", Util::WStringToString(base.path.wstring()));
+			return base.path;
+		}();
+		return path;
+	}
+
+	/// The active disk cache as a forward-slash prefix, "Data/ShaderCache/" by default.
+	static const std::wstring& DiskCachePrefix()
+	{
+		static const std::wstring prefix = (DiskCacheBasePath() / L"ShaderCache").generic_wstring() + L"/";
+		return prefix;
+	}
+
 	/// Manifest key for a GetDiskPath() result: the path relative to
-	/// Data/ShaderCache/, narrow-encoded, matching what SyncShaderDeploy.cmake
+	/// the active disk cache, narrow-encoded, matching what SyncShaderDeploy.cmake
 	/// and hlslkit will use for the same blob.
 	static std::string GetManifestKey(const std::wstring& diskPath)
 	{
-		static constexpr std::wstring_view prefix = L"Data/ShaderCache/";
+		const std::wstring_view prefix = DiskCachePrefix();
 		const std::wstring_view rel = diskPath.starts_with(prefix) ? std::wstring_view(diskPath).substr(prefix.size()) : std::wstring_view(diskPath);
 		return Util::WStringToString(std::wstring(rel));
 	}
@@ -358,7 +381,7 @@ namespace SIE
 	{
 		static Util::ShaderCacheManifest::Manifest manifest;
 		static std::once_flag loaded;
-		std::call_once(loaded, [] { manifest.Load(L"Data/ShaderCache/Manifest.json"); });
+		std::call_once(loaded, [] { manifest.Load(DiskCachePath() / L"Manifest.json"); });
 		return manifest;
 	}
 
@@ -488,7 +511,7 @@ namespace SIE
 
 	static std::filesystem::path ContentStorePath()
 	{
-		return std::filesystem::path(L"Data/ShaderCache") / Util::CacheInvalidation::kContentStoreDirName;
+		return DiskCachePath() / Util::CacheInvalidation::kContentStoreDirName;
 	}
 
 	/// Absolute store path as UTF-8, for logs and the menu; `path::string()` throws on characters outside the ANSI code page.
@@ -2039,11 +2062,11 @@ namespace SIE
 			const std::wstring wname(name.begin(), name.end());
 			switch (shaderClass) {
 			case ShaderClass::Pixel:
-				return std::format(L"Data/ShaderCache/{}/{:X}{}.pso", wname, descriptor, suffix);
+				return std::format(L"{}{}/{:X}{}.pso", DiskCachePrefix(), wname, descriptor, suffix);
 			case ShaderClass::Vertex:
-				return std::format(L"Data/ShaderCache/{}/{:X}{}.vso", wname, descriptor, suffix);
+				return std::format(L"{}{}/{:X}{}.vso", DiskCachePrefix(), wname, descriptor, suffix);
 			case ShaderClass::Compute:
-				return std::format(L"Data/ShaderCache/{}/{:X}{}.cso", wname, descriptor, suffix);
+				return std::format(L"{}{}/{:X}{}.cso", DiskCachePrefix(), wname, descriptor, suffix);
 			case ShaderClass::Total:
 				break;
 			}
@@ -2521,7 +2544,7 @@ namespace SIE
 
 			// save shader to disk
 			if (useDiskCache && cache.IsDiskCacheActive()) {
-				auto directoryPath = std::format("Data/ShaderCache/{}", shader.fxpFilename);
+				const auto directoryPath = DiskCachePath() / shader.fxpFilename;
 				if (!std::filesystem::is_directory(directoryPath)) {
 					try {
 						std::filesystem::create_directories(directoryPath);
@@ -2883,7 +2906,7 @@ namespace SIE
 
 			std::error_code ec;
 			const std::wstring wRelative(relativePath.begin(), relativePath.end());
-			std::filesystem::remove(std::filesystem::path(L"Data/ShaderCache") / wRelative, ec);
+			std::filesystem::remove(DiskCachePath() / wRelative, ec);
 			if (!ec)
 				++removedBlobs;
 			return true;
@@ -3607,7 +3630,7 @@ namespace SIE
 		std::wstring GetStandaloneCacheDir(const std::filesystem::path& sourcePath)
 		{
 			const auto rel = Util::StandaloneShaderCacheKey::SourcePath(sourcePath).parent_path().generic_wstring();
-			return rel.empty() ? L"Data/ShaderCache" : std::format(L"Data/ShaderCache/{}", rel);
+			return rel.empty() ? DiskCachePath().generic_wstring() : DiskCachePrefix() + rel;
 		}
 
 		struct StandaloneCompileKey
@@ -4040,7 +4063,7 @@ namespace SIE
 		}
 
 		std::error_code ec;
-		std::filesystem::remove_all(std::filesystem::path(L"Data/ShaderCache") / relativeDir, ec);
+		std::filesystem::remove_all(DiskCachePath() / relativeDir, ec);
 		if (ec) {
 			logger::warn("Failed to remove standalone shader cache dir {}: {}",
 				Util::WStringToString(std::wstring(relativeDir)), ec.message());
@@ -4121,19 +4144,19 @@ namespace SIE
 
 	static const std::filesystem::path& DiskCachePath()
 	{
-		static const std::filesystem::path path{ L"Data/ShaderCache" };
+		static const std::filesystem::path path = DiskCacheBasePath() / L"ShaderCache";
 		return path;
 	}
 
 	static const std::filesystem::path& PreviousDiskCachePath()
 	{
-		static const std::filesystem::path path{ L"Data/ShaderCache.Previous" };
+		static const std::filesystem::path path = DiskCacheBasePath() / L"ShaderCache.Previous";
 		return path;
 	}
 
 	static const std::filesystem::path& SwapDiskCachePath()
 	{
-		static const std::filesystem::path path{ L"Data/ShaderCache.Swap" };
+		static const std::filesystem::path path = DiskCacheBasePath() / L"ShaderCache.Swap";
 		return path;
 	}
 
@@ -4742,7 +4765,7 @@ namespace SIE
 	{
 		CSimpleIniA ini;
 		ini.SetUnicode();
-		ini.LoadFile(L"Data\\ShaderCache\\Info.ini");
+		ini.LoadFile((DiskCachePath() / L"Info.ini").c_str());
 		bool changed = false;
 		for (auto* feature : Feature::GetFeatureList()) {
 			const auto shortName = feature->GetShortName();
@@ -4757,7 +4780,7 @@ namespace SIE
 			}
 		}
 		if (changed)
-			ini.SaveFile(L"Data\\ShaderCache\\Info.ini");
+			ini.SaveFile((DiskCachePath() / L"Info.ini").c_str());
 	}
 
 	/// True when an env var is set to a truthy value ("1" or "true", case-insensitive).

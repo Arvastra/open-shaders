@@ -108,6 +108,7 @@ add_executable(
     test_shadercompileflags.cpp
     test_shaderdescriptor.cpp
     test_contenthash.cpp
+    test_shadercachelocation.cpp
     test_shadercachemanifest.cpp
     test_shadercostestimate.cpp
     test_shadercontentstore.cpp
