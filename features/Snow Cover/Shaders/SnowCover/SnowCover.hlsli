@@ -235,6 +235,15 @@ namespace SnowCover
 		uv = frac(SharedData::snowCoverSettings.UVScale * (p.xy / TextureWorldScale + worldNormal.xy * disp));
 		return min(1, mult);
 	}
+
+#		if defined(SNAN_SNOW_COVER)
+	// Skyrim Nanite calls this 8-argument form; without it its snow shader fails to compile and distant objects lose snow.
+	float ApplySnowBase(float3 worldNormal, inout float2 uv, out bool alt, float disp, float3 p, float skylight, float waterDist, float viewDist)
+	{
+		float burial;
+		return ApplySnowBase(worldNormal, uv, alt, disp, p, skylight, waterDist, viewDist, 0.0, burial);
+	}
+#		endif
 #	endif
 
 #	if !defined(LANDSCAPE) && !defined(SKINNED)
