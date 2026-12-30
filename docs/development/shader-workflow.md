@@ -307,6 +307,13 @@ python tools/feature-flip-impact.py --merge FeatureFlipImpact-SE.json FeatureFli
 
 The output path is git-ignored.
 
+## Compile check without Windows or the game
+
+`tools/precheck-shaders/precheck.py` compiles every shader the release cache would hold for a given set of features, with
+Microsoft's compiler under Wine, and names the ones that fail. `--disable` takes the features under "Disable at Boot", so a
+build can be checked with a player's own switches before the first start; `--only Lighting,Water` limits it. It does not see
+shaders other mods bring, permutations missing from the captured logs, or anything after compiling.
+
 ## Manual Shader Validation Commands
 
 To validate shaders locally using `hlslkit` (external dependency):
