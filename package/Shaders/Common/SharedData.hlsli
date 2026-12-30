@@ -847,7 +847,8 @@ namespace SharedData
 		float2 pad1;
 	};
 
-#if defined(SNOW_COVER) && (defined(PSHADER) || defined(COMPUTESHADER))
+// Skyrim Nanite compiles SnowCover.hlsli with only SNAN_SNOW_COVER; without it here its distant objects lose snow.
+#if (defined(SNOW_COVER) || defined(SNAN_SNOW_COVER)) && (defined(PSHADER) || defined(COMPUTESHADER))
 	struct SnowCoverSettings
 	{
 		float Month;
@@ -960,7 +961,7 @@ namespace SharedData
 		RainRefractionSettings rainRefractionSettings;
 		ViewAtmosphereSettings viewAtmosphereSettings;
 		ProceduralAuroraSettings proceduralAuroraSettings;
-#if defined(SNOW_COVER) && (defined(PSHADER) || defined(COMPUTESHADER))
+#if (defined(SNOW_COVER) || defined(SNAN_SNOW_COVER)) && (defined(PSHADER) || defined(COMPUTESHADER))
 		SnowCoverSettings snowCoverSettings;
 #endif
 	};

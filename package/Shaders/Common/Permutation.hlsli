@@ -94,7 +94,7 @@ namespace Permutation
 		static const uint MenuItem = (1u << 20);
 		static const uint CarriedShadowLight = (1u << 19);
 		static const uint WaterFlowmapAtlas = (1u << 18);
-#if defined(SNOW_COVER) && defined(PSHADER)
+#if (defined(SNOW_COVER) || defined(SNAN_SNOW_COVER)) && defined(PSHADER)
 		static const uint NoSnow = (1u << 25);
 		static const uint NoFoliageTint = (1u << 24);
 		static const uint SnowRooftop = (1u << 23);
